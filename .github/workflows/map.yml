@@ -1,0 +1,40 @@
+name: Grow the map
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 18 * * *"     # 00:23 in Dhaka, so a missed day brings the night
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bangladesh
+  cancel-in-progress: true
+
+jobs:
+  grow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the map is drawn from the whole history
+
+      - name: Draw
+        run: python3 bangladesh/grow.py
+
+      # The picture lives alone on its own branch, so main never gets bot
+      # commits and you never have to pull before you push.
+      - name: Publish to the "map" branch
+        run: |
+          cp bangladesh/out/bangladesh.svg "$RUNNER_TEMP/bangladesh.svg"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan map-new
+          git rm -rfq --cached .
+          cp "$RUNNER_TEMP/bangladesh.svg" bangladesh.svg
+          git add -f bangladesh.svg
+          git commit -qm "Grow the map"
+          git push -f origin HEAD:map
